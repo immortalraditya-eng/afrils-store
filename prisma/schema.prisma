@@ -1,0 +1,175 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String      @id @default(uuid())
+  name      String
+  email     String      @unique
+  password  String
+  role      String      @default("customer")
+  imageUrl  String?     @db.Text
+  address   String?     @db.Text
+  walletBalance Float   @default(0)
+  createdAt DateTime    @default(now())
+  orders    Order[]
+  reviews   Review[]
+  chatSessions ChatSession[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String?   @unique
+  description String?   @db.Text
+  imageUrl    String?
+  colorCode   String?
+  isFeatured  Boolean   @default(false)
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  categoryId  String
+  category    Category    @relation(fields: [categoryId], references: [id])
+  name        String
+  description String      @db.Text
+  price       Float
+  stock       Int         @default(0)
+  imageUrl    String?
+  isArchived  Boolean     @default(false)
+  promoPrice  Float?
+  cashbackAmount Float?
+  createdAt   DateTime    @default(now())
+  orderItems  OrderItem[]
+  reviews     Review[]
+  sizes       ProductSize[]
+
+  @@map("products")
+}
+
+model ProductSize {
+  id        String  @id @default(uuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size      String  // e.g. "S", "M", "L", "XL"
+  stock     Int     @default(0)
+
+  @@unique([productId, size])
+  @@map("product_sizes")
+}
+
+model Order {
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  totalAmount  Float
+  status       String      @default("pending")
+  paymentMethod String     @default("bca")
+  paymentCode  String?
+  paymentQrUrl String?     @db.Text
+  paymentProof String?     @db.Text
+  shippingMethod String    @default("reguler")
+  trackingNumber String?
+  createdAt    DateTime    @default(now())
+  items        OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  size      String? // Selected size for this order item
+  quantity  Int     @default(1)
+  price     Float
+
+  @@map("order_items")
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  rating    Int      @default(5)
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  email     String
+  token     String   @unique
+  expires   DateTime
+  createdAt DateTime @default(now())
+
+  @@map("password_reset_tokens")
+}
+
+model LoginAttempt {
+  id        String   @id @default(uuid())
+  email     String
+  ipAddress String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+
+  @@map("login_attempts")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String   @db.Text
+  type      String   @default("info") // e.g. "order", "alert", "info"
+  isRead    Boolean  @default(false)
+  linkUrl   String?
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model ChatSession {
+  id        String        @id @default(uuid())
+  userId    String        @unique // One active session per user
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String        @default("active") // "active", "closed"
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        String      @id @default(uuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender    String      // "user" or "admin"
+  content   String      @db.Text
+  isRead    Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  @@map("chat_messages")
+}
